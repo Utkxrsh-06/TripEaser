@@ -1,8 +1,11 @@
 import json
+import re
 import httpx
 from fastapi import HTTPException
 from app.config import get_settings
 from app.schemas import AssistantRequest, AssistantResponse, ExperienceRequest, ExperienceResponse, ItineraryRequest, ItineraryResponse
+
+_MODEL_NAME_RE = re.compile(r"^[A-Za-z0-9._-]+$")
 
 ITINERARY_SCHEMA = {
     "type": "object", "additionalProperties": False, "required": ["days", "caveat"],
@@ -33,9 +36,15 @@ def _configuration() -> tuple[str, str, str]:
     settings = get_settings()
     provider = settings.ai_provider.lower().strip()
     if provider == "openai" and settings.openai_api_key:
-        return provider, settings.ai_model or "gpt-6.2-sol", settings.openai_api_key
+        model = settings.ai_model.strip() or "gpt-6.2-sol"
+        if not _MODEL_NAME_RE.match(model):
+            raise HTTPException(status_code=500, detail="Configured AI_MODEL contains invalid characters.")
+        return provider, model, settings.openai_api_key
     if provider == "gemini" and settings.gemini_api_key:
-        return provider, settings.ai_model or "gemini-3.8-flash", settings.gemini_api_key
+        model = settings.ai_model.strip() or "gemini-3.8-flash"
+        if not _MODEL_NAME_RE.match(model):
+            raise HTTPException(status_code=500, detail="Configured AI_MODEL contains invalid characters.")
+        return provider, model, settings.gemini_api_key
     raise HTTPException(status_code=503, detail="AI planning is not configured. Set AI_PROVIDER and its backend API key to enable it.")
 
 async def _generate(instructions: str, content: str, schema: dict | None = None) -> str:

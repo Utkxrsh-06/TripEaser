@@ -1,5 +1,7 @@
 import {z} from 'zod';
-const base=import.meta.env.VITE_API_BASE_URL||'http://localhost:8000/api/v1';
+const rawBase=import.meta.env.VITE_API_BASE_URL||'http://localhost:8000/api/v1';
+function resolveBaseUrl(value:string):string{const parsed=new URL(value,window.location.origin);if(parsed.protocol!=='http:'&&parsed.protocol!=='https:')throw new Error('VITE_API_BASE_URL must use http or https.');return value.replace(/\/+$/,'');}
+const base=resolveBaseUrl(rawBase);
 const activity=z.object({name:z.string().min(2).max(120),description:z.string().max(400),location:z.string().max(160),time:z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),duration_minutes:z.number().int().min(15).max(720),category:z.enum(['Sightseeing','Food','Culture','Outdoors','Travel','Other']),estimated_cost:z.number().nullable(),notes:z.string().max(240)});
 export const itineraryResult=z.object({days:z.array(z.object({day:z.number().int().min(1),summary:z.string().max(300),activities:z.array(activity).min(1).max(5)})).min(1).max(16),caveat:z.string().max(500)});
 export const assistantResult=z.object({answer:z.string().min(1).max(4000),suggestions:z.array(z.string()).max(4)});
